@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Prowadzący</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="host">
+  <span class="eyebrow">Prowadzący</span>
+  <h1>Głosowanie na żywo</h1>
+  <p class="liczniki" id="liczniki"></p>
+
+  <div class="pasekhost">
+    <button class="btn akcent" id="pokaz">Pokaż wyniki</button>
+    <button class="btn" id="zamknij">Ukryj pytanie</button>
+    <a class="btn" id="ekran" href="/ekran" target="_blank" rel="noopener">Otwórz ekran</a>
+  </div>
+
+  <div class="lista" id="lista"></div>
+
+  <div class="podglad" id="podglad">
+    <span class="eyebrow">Wyniki aktywnego pytania</span>
+    <h2 id="podgladT" style="margin:8px 0 14px;font-size:20px"></h2>
+    <div class="paski" id="paski"></div>
+  </div>
+
+  <div class="pasekhost" style="margin-top:28px">
+    <a class="btn" id="csvG">CSV: wszystkie głosy</a>
+    <a class="btn" id="csvO">CSV: odpowiedzi per osoba</a>
+    <a class="btn" id="csvK">CSV: kontakty</a>
+    <button class="btn uwaga" id="reset">Reset (kasuje głosy i kontakty)</button>
+  </div>
+  <p class="blad" id="blad"></p>
+</main>
+<script src="/paski.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const k = new URLSearchParams(location.search).get('k') || '';
+const H = { 'content-type': 'application/json', 'x-klucz': k };
+['csvG:glosy', 'csvO:osoby', 'csvK:kontakty'].forEach((x) => { const [id, n] = x.split(':'); $(id).href = `/api/host/csv/${n}?k=${encodeURIComponent(k)}`; });
+let s = null;
+
+function rysuj() {
+  $('liczniki').textContent = `Uczestników, którzy zagłosowali: ${s.osoby} · kontaktów: ${s.kontakty}`;
+  $('pokaz').textContent = s.pokaz ? 'Ukryj wyniki na ekranie' : 'Pokaż wyniki na ekranie';
+  $('pokaz').classList.toggle('akcent', !s.pokaz);
+  $('lista').innerHTML = '';
+  s.pytania.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'pyt' + (p.id === s.aktywne ? ' aktywne' : '');
+    d.innerHTML = '<span class="nr"></span><span class="t"></span><span class="ile"></span><button class="btn"></button>';
+    d.querySelector('.nr').textContent = i + 1;
+    d.querySelector('.t').textContent = p.tekst + (p.multi ? ' (wiele)' : '');
+    d.querySelector('.ile').textContent = `${p.glosy} gł.`;
+    const b = d.querySelector('button');
+    b.textContent = p.id === s.aktywne ? 'Aktywne' : 'Aktywuj';
+    b.className = 'btn' + (p.id === s.aktywne ? ' akcent' : '');
+    b.onclick = () => akcja('aktywuj', { q: p.id });
+    $('lista').appendChild(d);
+  });
+  const p = s.pytania.find((x) => x.id === s.aktywne);
+  $('podglad').classList.toggle('hidden', !p);
+  if (p && s.wyniki) {
+    $('podgladT').textContent = `${p.tekst} · ${s.wyniki.glosy} gł.`;
+    rysujPaski($('paski'), p, s.wyniki.wyniki, s.wyniki.glosy);
+  }
+}
+
+async function akcja(nazwa, body) {
+  $('blad').textContent = '';
+  try {
+    const r = await fetch(`/api/host/${nazwa}`, { method: 'POST', headers: H, body: JSON.stringify(body || {}) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { $('blad').textContent = d.blad || `Błąd ${r.status}`; return; }
+    s = d; rysuj();
+  } catch { $('blad').textContent = 'Brak połączenia.'; }
+}
+
+$('pokaz').onclick = () => akcja('pokaz', { pokaz: !s.pokaz });
+$('zamknij').onclick = () => akcja('aktywuj', { q: null });
+$('reset').onclick = () => {
+  if (prompt('Reset kasuje wszystkie głosy i kontakty. Wpisz RESET, żeby potwierdzić.') === 'RESET') akcja('reset', { potwierdz: 'RESET' });
+};
+
+async function odswiez() {
+  try {
+    const r = await fetch('/api/host/stan', { headers: H, cache: 'no-store' });
+    if (r.ok) { s = await r.json(); rysuj(); }
+  } catch {}
+}
+odswiez();
+setInterval(() => { if (!document.hidden) odswiez(); }, 2000);
+</script>
+</body>
+</html>

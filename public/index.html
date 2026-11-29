@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141414">
+<meta name="referrer" content="no-referrer">
+<title>Głosowanie na żywo</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="tel">
+  <header><span class="eyebrow">Głosowanie na żywo</span><span class="eyebrow" id="nr"></span></header>
+
+  <section id="czekaj" class="czekaj">
+    <h1>Za chwilę pytanie</h1>
+    <p class="muted">Zostaw tę stronę otwartą. Pytanie pojawi się samo.</p>
+  </section>
+
+  <section id="glosuj" class="hidden">
+    <h1 id="tekst"></h1>
+    <p id="podpowiedz" class="muted hidden" style="margin:-10px 0 16px">Możesz wybrać kilka.</p>
+    <div id="opcje" class="opcje"></div>
+    <button id="wyslij" class="przycisk hidden" disabled>Wyślij</button>
+    <p id="blad" class="blad"></p>
+  </section>
+
+  <section id="wyniki" class="hidden">
+    <h1 id="tekstW"></h1>
+    <div id="paski" class="paski"></div>
+    <p class="info" id="ileW"></p>
+  </section>
+
+  <section id="kontakt" class="kontakt hidden">
+    <h2>Zostaw kontakt</h2>
+    <p class="muted" style="margin:0">Zostaw e-mail albo telefon. Odezwiemy się i umówimy termin.</p>
+    <input type="text" id="pole" autocomplete="off" placeholder="e-mail albo telefon" maxlength="120">
+    <label class="zgoda"><input type="checkbox" id="zgoda"> <span id="zgodaT"></span></label>
+    <button id="wyslijK" class="przycisk">Wyślij kontakt</button>
+    <p id="bladK" class="blad"></p>
+    <p class="rodo" id="rodo"></p>
+  </section>
+  <section id="kontaktOk" class="kontakt hidden">
+    <h2>Dzięki, mam to</h2>
+    <p class="muted" style="margin:0">Odezwiemy się po wydarzeniu.</p>
+  </section>
+</main>
+
+<script src="/paski.js"></script>
+<script>
+// Informacja o danych i treść zgody przychodzą z src/config.js (PRYWATNOSC).
+function rodo(pr) {
+  document.getElementById('rodo').textContent = `Administrator danych: ${pr.administrator}. Cel: ${pr.cel}. ` +
+    'Kontakt zapisujemy razem z Twoimi anonimowymi odpowiedziami z tego głosowania. ' +
+    `Nic więcej nie zbieramy, strona nie ma analityki. Usunięcie danych: napisz na ${pr.email}.`;
+  document.getElementById('zgodaT').textContent = pr.zgoda;
+}
+
+const $ = (id) => document.getElementById(id);
+let stan = null, wybrane = [], wysylam = false;
+
+// Pamięć głosów w przeglądarce (tylko do widoku; prawdę trzyma serwer). Bez localStorage działa w pamięci.
+const pamiec = {};
+const czytaj = (k) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : pamiec[k] ?? null; } catch { return pamiec[k] ?? null; } };
+const zapisz = (k, v) => { pamiec[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const kluczGlosu = () => `glos:${stan.epoch}:${stan.q.id}`;
+
+function pokaz(sekcja) {
+  ['czekaj', 'glosuj', 'wyniki'].forEach((s) => $(s).classList.toggle('hidden', s !== sekcja));
+}
+
+function rysuj() {
+  const q = stan.q;
+  const wyslanyK = czytaj(`kontakt:${stan.epoch}`);
+  $('kontakt').classList.toggle('hidden', !czytaj(`chce:${stan.epoch}`) || !!wyslanyK);
+  $('kontaktOk').classList.toggle('hidden', !wyslanyK);
+  if (!q) { $('nr').textContent = ''; pokaz('czekaj'); return; }
+  if (q.prywatnosc) rodo(q.prywatnosc);
+  $('nr').textContent = `${q.nr} / ${q.z}`;
+  const moje = czytaj(kluczGlosu());
+  if (moje) {
+    pokaz('wyniki');
+    $('tekstW').textContent = q.tekst;
+    rysujPaski($('paski'), q, stan.wyniki, stan.glosy, moje === 'juz' ? null : moje);
+    $('ileW').textContent = `Głosów: ${stan.glosy}. Wyniki odświeżają się same.`;
+    return;
+  }
+  pokaz('glosuj');
+  if ($('opcje').dataset.q !== String(q.id) + ':' + stan.epoch) {
+    $('opcje').dataset.q = String(q.id) + ':' + stan.epoch;
+    wybrane = [];
+    $('tekst').textContent = q.tekst;
+    $('podpowiedz').classList.toggle('hidden', !q.multi);
+    $('wyslij').classList.toggle('hidden', !q.multi);
+    $('blad').textContent = '';
+    $('opcje').innerHTML = '';
+    q.opcje.forEach((t, i) => {
+      const b = document.createElement('button');
+      b.className = 'opcja';
+      b.innerHTML = (q.multi ? '<span class="znak"></span>' : '') + '<span></span>';
+      b.lastChild.textContent = t;
+      b.onclick = () => wybierz(i, b);
+      $('opcje').appendChild(b);
+    });
+  }
+  $('wyslij').disabled = !wybrane.length || wysylam;
+}
+
+function wybierz(i, b) {
+  if (wysylam) return;
+  if (stan.q.multi) {
+    wybrane = wybrane.includes(i) ? wybrane.filter((x) => x !== i) : [...wybrane, i];
+    b.classList.toggle('wybrana');
+    $('wyslij').disabled = !wybrane.length;
+  } else {
+    wybrane = [i];
+    b.classList.add('wybrana');
+    glosuj();
+  }
+}
+
+async function glosuj() {
+  if (wysylam || !wybrane.length) return;
+  wysylam = true; $('wyslij').disabled = true; $('blad').textContent = '';
+  const q = stan.q;
+  try {
+    const r = await fetch('/api/glos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: q.id, opcje: wybrane }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) {
+      zapisz(kluczGlosu(), d.juz ? 'juz' : wybrane);
+      if (!d.juz && q.kontakt != null && wybrane.includes(q.kontakt)) zapisz(`chce:${stan.epoch}`, true);
+      await odswiez();
+    } else {
+      $('blad').textContent = d.blad || 'Nie udało się. Spróbuj jeszcze raz.';
+      [...$('opcje').children].forEach((c) => c.classList.remove('wybrana')); wybrane = [];
+      odswiez();
+    }
+  } catch {
+    $('blad').textContent = 'Brak połączenia. Spróbuj jeszcze raz.';
+    [...$('opcje').children].forEach((c) => c.classList.remove('wybrana')); wybrane = [];
+  } finally { wysylam = false; rysuj(); }
+}
+$('wyslij').onclick = glosuj;
+
+$('wyslijK').onclick = async () => {
+  $('bladK').textContent = '';
+  const kontakt = $('pole').value.trim();
+  if (!kontakt) { $('bladK').textContent = 'Wpisz e-mail albo telefon.'; return; }
+  if (!$('zgoda').checked) { $('bladK').textContent = 'Zaznacz zgodę na kontakt.'; return; }
+  $('wyslijK').disabled = true;
+  try {
+    const r = await fetch('/api/kontakt', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kontakt, zgoda: true }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) { zapisz(`kontakt:${stan.epoch}`, true); rysuj(); }
+    else $('bladK').textContent = d.blad || 'Nie udało się. Spróbuj jeszcze raz.';
+  } catch { $('bladK').textContent = 'Brak połączenia. Spróbuj jeszcze raz.'; }
+  $('wyslijK').disabled = false;
+};
+
+async function odswiez() {
+  try {
+    const r = await fetch('/api/stan', { cache: 'no-store' });
+    if (!r.ok) return;
+    const nowy = await r.json();
+    stan = nowy;
+    rysuj();
+  } catch { /* sieć wróci przy następnym odpytaniu */ }
+}
+
+// Odpytywanie co 2,5 s tylko gdy strona jest na wierzchu (oszczędza limit zapytań).
+odswiez();
+setInterval(() => { if (!document.hidden && !wysylam) odswiez(); }, 2500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) odswiez(); });
+</script>
+</body>
+</html>

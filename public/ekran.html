@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Wyniki na żywo</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="ekran">
+  <div class="lewa">
+    <span class="eyebrow" id="nr">Głosowanie na żywo</span>
+    <h1 id="tekst">Za chwilę pytanie</h1>
+    <div id="paski" class="paski"></div>
+    <p id="ukryte" class="ukryte hidden">Wyniki za chwilę</p>
+    <p class="stopka" id="stopka"></p>
+  </div>
+  <div class="prawa">
+    <div class="qr"><img src="/qr.png" alt="Kod QR do głosowania" onerror="this.parentNode.style.display='none'"></div>
+    <div class="adres" id="adres"></div>
+    <div class="muted">Zeskanuj i głosuj z telefonu</div>
+  </div>
+</main>
+<script src="/paski.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+$('adres').textContent = location.host;
+
+async function odswiez() {
+  try {
+    const r = await fetch('/api/stan', { cache: 'no-store' });
+    if (!r.ok) return;
+    const s = await r.json();
+    const q = s.q;
+    if (!q) {
+      $('nr').textContent = 'Głosowanie na żywo';
+      $('tekst').textContent = 'Za chwilę pytanie';
+      $('paski').innerHTML = ''; $('paski').dataset.q = '';
+      $('ukryte').classList.add('hidden');
+      $('stopka').textContent = '';
+      return;
+    }
+    $('nr').textContent = `Pytanie ${q.nr} z ${q.z}` + (q.multi ? ' · wielokrotny wybór' : '');
+    $('tekst').textContent = q.tekst;
+    $('paski').classList.toggle('hidden', !s.pokaz);
+    $('ukryte').classList.toggle('hidden', s.pokaz);
+    if (s.pokaz) rysujPaski($('paski'), q, s.wyniki, s.glosy);
+    $('stopka').innerHTML = `Głosów: <b>${s.glosy}</b>`;
+  } catch { /* następne odpytanie */ }
+}
+odswiez();
+setInterval(odswiez, 1500);
+</script>
+</body>
+</html>
