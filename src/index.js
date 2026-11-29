@@ -1,4 +1,4 @@
-// glosuj: głosowanie na żywo na webinar albo wystąpienie. Worker = API nad D1 + statyczne widoki z public/.
+// Hugin: głosowanie na żywo na webinar albo wystąpienie. Worker = API nad D1 + statyczne widoki z public/.
 // Widoki: / (telefon), /ekran (stream), /prowadzacy?k=HOST_KEY (sterowanie i eksport).
 import { PYTANIA, PRYWATNOSC, pytanie } from './config.js';
 

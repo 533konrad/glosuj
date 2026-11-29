@@ -1,6 +1,8 @@
-# glosuj
+# Hugin
 
 **Głosowanie na żywo na webinar albo wystąpienie. Za darmo, na Twoim koncie Cloudflare, bez kont i bez śledzenia.**
+
+Strona: [konradgladkowski.com/hugin](https://konradgladkowski.com/hugin/). Nazwa od Hugina, kruka Odyna, który lata nad światem i przynosi wieści.
 *Live audience polling for webinars and talks. Free, on your own Cloudflare account, no sign-ups, no tracking.*
 
 [Polski](#po-polsku) · [English](#in-english)
@@ -27,13 +29,16 @@ Powstało na webinar „Dane osobowe w ChatGPT i Copilocie” (grudzień 2026), 
 
 ### Jak uruchomić (ok. 10 minut)
 
+Najprościej: otwórz swojego agenta AI (Claude Code, Codex, Cursor) i napisz „Wdróż mi Hugina z github.com/533konrad/hugin”. Agent przejdzie poniższe kroki z Tobą. Ręcznie:
+
+
 Potrzebujesz: darmowego konta [Cloudflare](https://dash.cloudflare.com/sign-up), [Node.js](https://nodejs.org) i Pythona 3 (do kodu QR i testu).
 
 ```bash
-git clone https://github.com/533konrad/glosuj.git && cd glosuj
+git clone https://github.com/533konrad/hugin.git && cd hugin
 npm install -g wrangler
 wrangler login
-wrangler d1 create glosuj
+wrangler d1 create hugin
 ```
 
 1. Skopiuj `database_id` z ostatniej komendy do `wrangler.toml` (w miejsce `WKLEJ_ID_Z_wrangler_d1_create`).
@@ -41,7 +46,7 @@ wrangler d1 create glosuj
 3. Baza, klucz prowadzącego i wdrożenie:
 
 ```bash
-wrangler d1 migrations apply glosuj --remote
+wrangler d1 migrations apply hugin --remote
 wrangler secret put HOST_KEY
 wrangler deploy
 ```
@@ -52,14 +57,14 @@ wrangler deploy
 
 ```bash
 pip install qrcode pillow
-python3 scripts/qr.py https://glosuj.TWOJE-KONTO.workers.dev/ public/qr.png
+python3 scripts/qr.py https://hugin.TWOJE-KONTO.workers.dev/ public/qr.png
 wrangler deploy
 ```
 
 5. Test na sucho (50 wirtualnych uczestników przechodzi wszystkie pytania, na końcu reset):
 
 ```bash
-HOST_KEY=twój-klucz python3 scripts/symulacja.py https://glosuj.TWOJE-KONTO.workers.dev --osoby 50
+HOST_KEY=twój-klucz python3 scripts/symulacja.py https://hugin.TWOJE-KONTO.workers.dev --osoby 50
 ```
 
 ### Na wydarzeniu
@@ -82,7 +87,7 @@ Miej zapas na awarię, np. ankiety w czacie platformy, na której streamujesz.
 
 ```bash
 cp .dev.vars.example .dev.vars
-wrangler d1 migrations apply glosuj --local
+wrangler d1 migrations apply hugin --local
 wrangler dev --local --port 8787
 HOST_KEY=lokalny-klucz-testowy python3 scripts/symulacja.py http://localhost:8787
 ```
@@ -116,10 +121,10 @@ Attendees scan a QR code and vote with one tap. You switch questions from a host
 You need a free Cloudflare account, Node.js and Python 3.
 
 ```bash
-git clone https://github.com/533konrad/glosuj.git && cd glosuj
+git clone https://github.com/533konrad/hugin.git && cd hugin
 npm install -g wrangler
 wrangler login
-wrangler d1 create glosuj
+wrangler d1 create hugin
 ```
 
 1. Paste the `database_id` into `wrangler.toml`.
@@ -127,13 +132,13 @@ wrangler d1 create glosuj
 3. Run:
 
 ```bash
-wrangler d1 migrations apply glosuj --remote
+wrangler d1 migrations apply hugin --remote
 wrangler secret put HOST_KEY
 wrangler deploy
 pip install qrcode pillow
-python3 scripts/qr.py https://glosuj.YOUR-ACCOUNT.workers.dev/ public/qr.png
+python3 scripts/qr.py https://hugin.YOUR-ACCOUNT.workers.dev/ public/qr.png
 wrangler deploy
-HOST_KEY=your-key python3 scripts/symulacja.py https://glosuj.YOUR-ACCOUNT.workers.dev --osoby 50
+HOST_KEY=your-key python3 scripts/symulacja.py https://hugin.YOUR-ACCOUNT.workers.dev --osoby 50
 ```
 
 The last command is a dry run with 50 virtual attendees and resets the database at the end. Reset again from the host panel right before your event, and export CSV before any reset.

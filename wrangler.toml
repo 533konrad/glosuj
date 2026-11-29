@@ -1,4 +1,4 @@
-name = "glosuj"
+name = "hugin"
 main = "src/index.js"
 compatibility_date = "2026-08-01"
 
@@ -17,8 +17,8 @@ run_worker_first = true
 
 [[d1_databases]]
 binding = "DB"
-database_name = "glosuj"
-database_id = "WKLEJ_ID_Z_wrangler_d1_create"   # paste the id from `wrangler d1 create glosuj`
+database_name = "hugin"
+database_id = "WKLEJ_ID_Z_wrangler_d1_create"   # paste the id from `wrangler d1 create hugin`
 migrations_dir = "migrations"
 
 # Sekret / secret: `wrangler secret put HOST_KEY` (klucz prowadzącego, min. 12 znaków). Lokalnie: .dev.vars

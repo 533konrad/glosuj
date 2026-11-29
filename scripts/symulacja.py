@@ -21,7 +21,7 @@ ap.add_argument("--bez-resetu", action="store_true")
 a = ap.parse_args()
 BASE = a.base.rstrip("/")
 KEY = os.environ.get("HOST_KEY") or sys.exit("ustaw HOST_KEY")
-UA = {"user-agent": "glosuj-test"}
+UA = {"user-agent": "hugin-test"}
 
 
 def req(opener, path, body=None, host=False):
