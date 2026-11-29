@@ -2,7 +2,7 @@
 
 **Głosowanie na żywo na webinar albo wystąpienie. Za darmo, na Twoim koncie Cloudflare, bez kont i bez śledzenia.**
 
-Strona: [konradgladkowski.com/hugin](https://konradgladkowski.com/hugin/). Nazwa od Hugina, kruka Odyna, który lata nad światem i przynosi wieści.
+Strona: [konradgladkowski.com/hugin](https://konradgladkowski.com/hugin/). Nie chcesz nic wdrażać? Wersja online, bez konta: [hugin.konradgladkowski.com](https://hugin.konradgladkowski.com). Nazwa od Hugina, kruka Odyna, który lata nad światem i przynosi wieści.
 *Live audience polling for webinars and talks. Free, on your own Cloudflare account, no sign-ups, no tracking.*
 
 [Polski](#po-polsku) · [English](#in-english)
